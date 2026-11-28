@@ -26,6 +26,7 @@ def generate_text(
     temperature: float = 0.8,
     top_k: int | None = 40,
     block_size: int = 128,
+    stream: bool = False,
 ) -> str:
     if max_new_tokens < 0:
         raise ValueError("max_new_tokens must be non-negative")
@@ -37,6 +38,12 @@ def generate_text(
     input_ids = tokenizer.encode(prompt).ids
     if not input_ids:
         raise ValueError("Prompt must contain at least one token")
+
+    has_output = False
+    if stream:
+        prompt_text = tokenizer.decode(input_ids)
+        print(prompt_text, end="", flush=True)
+        has_output = bool(prompt_text)
 
     generated = torch.tensor([input_ids], dtype=torch.long, device=DEVICE)
 
@@ -52,18 +59,25 @@ def generate_text(
         next_token = torch.multinomial(probabilities, num_samples=1)
         generated = torch.cat((generated, next_token), dim=1)
 
+        if stream:
+            token_text = tokenizer.decode([next_token.item()])
+            if token_text:
+                print((" " if has_output else "") + token_text, end="", flush=True)
+                has_output = True
+
     return tokenizer.decode(generated[0].tolist())
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate text with the trained language model")
     parser.add_argument("prompt", help="Text to continue")
-    parser.add_argument("--tokens", type=int, default=70, help="Number of new tokens")
-    parser.add_argument("--temperature", type=float, default=0.5)
+    parser.add_argument("--tokens", type=int, default=100, help="Number of new tokens")
+    parser.add_argument("--temperature", type=float, default=0.05)
     parser.add_argument("--top-k", type=int, default=40)
     args = parser.parse_args()
 
-    print(generate_text(args.prompt, args.tokens, args.temperature, args.top_k))
+    generate_text(args.prompt, args.tokens, args.temperature, args.top_k, stream=True)
+    print()
 
 
 if __name__ == "__main__":
