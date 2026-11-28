@@ -58,8 +58,8 @@ def generate_text(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate text with the trained language model")
     parser.add_argument("prompt", help="Text to continue")
-    parser.add_argument("--tokens", type=int, default=50, help="Number of new tokens")
-    parser.add_argument("--temperature", type=float, default=0.7)
+    parser.add_argument("--tokens", type=int, default=70, help="Number of new tokens")
+    parser.add_argument("--temperature", type=float, default=0.5)
     parser.add_argument("--top-k", type=int, default=40)
     args = parser.parse_args()
 

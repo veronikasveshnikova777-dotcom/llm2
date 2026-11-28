@@ -39,7 +39,7 @@ class TextChunkDataset(Dataset):
 block_size = 256
 batch_size = 16
 grad_accum_steps = 4  # эффективный батч = 64
-epochs = 30
+epochs = 130
 lr = 3e-4
 
 dataset = TextChunkDataset(token_ids, block_size)
