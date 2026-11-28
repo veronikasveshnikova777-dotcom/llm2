@@ -1,32 +1,22 @@
 from pathlib import Path
- 
-from tokenizers import Tokenizer
-from tokenizers.models import BPE
-from tokenizers.pre_tokenizers import Whitespace
-from tokenizers.trainers import BpeTrainer
+from tokenizers import Tokenizer, models, trainers, pre_tokenizers, decoders
 
+BASE = Path(__file__).resolve().parent
 
-BASE_DIR = Path(__file__).resolve().parent
-CORPUS_PATH = BASE_DIR / "book.txt"
-TOKENIZER_PATH = BASE_DIR / "book-tokenizer.json"
+def main():
+    corpus = BASE / 'book.txt'
+    target = BASE / 'book-tokenizer.json'
+    if target.exists() or (BASE / 'model_weights.pt').exists() or (BASE / 'training_checkpoint.pt').exists():
+        raise SystemExit('Back up and move existing tokenizer and weights before retraining.')
+    tok = Tokenizer(models.BPE(unk_token='[UNK]'))
+    tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    tok.decoder = decoders.ByteLevel()
+    tok.train([str(corpus)], trainers.BpeTrainer(vocab_size=15000, min_frequency=2,
+        initial_alphabet=pre_tokenizers.ByteLevel.alphabet(), special_tokens=['[PAD]', '[UNK]', '[BOS]', '[EOS]']))
+    sample = 'Гарри Поттер. Необыкновенное слово!\n  Новый абзац.'
+    assert tok.decode(tok.encode(sample).ids) == sample
+    tok.save(str(target))
+    print('Vocabulary:', tok.get_vocab_size(), '| Round-trip OK')
 
-
-if not CORPUS_PATH.is_file():
-    raise FileNotFoundError(f"Corpus not found: {CORPUS_PATH}")
-
-# Train a byte-pair encoding tokenizer directly on the text corpus.
-tokenizer = Tokenizer(BPE(unk_token="[UNK]"))
-tokenizer.pre_tokenizer = Whitespace()
-
-trainer = BpeTrainer(
-    vocab_size=15000,
-    special_tokens=["[UNK]", "[CLS]", "[SEP]", "[PAD]", "[MASK]"],
-)
-tokenizer.train([str(CORPUS_PATH)], trainer)
-tokenizer.save(str(TOKENIZER_PATH))
-
-# Quick verification.
-encoding = tokenizer.encode("Гарри Поттер")
-print(f"Loaded corpus: {CORPUS_PATH}")
-print(f"Saved tokenizer: {TOKENIZER_PATH}")
-print(f"Tokens: {encoding.tokens}")
+if __name__ == '__main__':
+    main()
