@@ -11,7 +11,7 @@ def main():
     tok = Tokenizer(models.BPE(unk_token='[UNK]'))
     tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
     tok.decoder = decoders.ByteLevel()
-    tok.train([str(corpus)], trainers.BpeTrainer(vocab_size=15000, min_frequency=2,
+    tok.train([str(corpus)], trainers.BpeTrainer(vocab_size=8192, min_frequency=2,
         initial_alphabet=pre_tokenizers.ByteLevel.alphabet(), special_tokens=['[PAD]', '[UNK]', '[BOS]', '[EOS]']))
     sample = 'Гарри Поттер. Необыкновенное слово!\n  Новый абзац.'
     assert tok.decode(tok.encode(sample).ids) == sample

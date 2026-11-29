@@ -24,11 +24,11 @@ def save(obj, path):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--epochs', type=int, default=130)
-    p.add_argument('--batch-size', type=int, default=16)
-    p.add_argument('--accum', type=int, default=4)
+    p.add_argument('--epochs', type=int, default=30)
+    p.add_argument('--batch-size', type=int, default=4)
+    p.add_argument('--accum', type=int, default=16)
     p.add_argument('--lr', type=float, default=3e-4)
-    p.add_argument('--patience', type=int, default=10)
+    p.add_argument('--patience', type=int, default=3)
     a = p.parse_args()
     if min(a.epochs,a.batch_size,a.accum,a.patience)<1 or a.lr<=0: p.error('Positive settings required')
     torch.manual_seed(42)
