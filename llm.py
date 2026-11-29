@@ -4,8 +4,8 @@ from torch import nn
 from tokenizers import Tokenizer
 
 BASE = Path(__file__).resolve().parent
-max_seq_len = 256
-d_model, n_heads, d_ff, num_layers = 512, 8, 2048, 8
+max_seq_len = 512
+d_model, n_heads, d_ff, num_layers = 512, 16, 2048, 12
 
 def load_tokenizer():
     return Tokenizer.from_file(str(BASE / 'book-tokenizer.json'))
