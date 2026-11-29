@@ -7,13 +7,13 @@ from torch.utils.data import DataLoader
 from llm import BASE, SimpleDecoderLM, load_tokenizer, max_seq_len
 
 
-def format_prompt(character, location, player):
-    return f'Character: {character}\nLocation: {location}\nPlayer: {player}\nNPC:'
+def format_prompt(character, player):
+    return f'Character: {character}\nPlayer: {player}\nNPC:'
 
 
 def encode_example(row, tok):
     bos, eos = (tok.token_to_id(t) for t in ('[BOS]', '[EOS]'))
-    prompt = [bos] + tok.encode(format_prompt(row['character'], row['location'], row['player']), add_special_tokens=False).ids
+    prompt = [bos] + tok.encode(format_prompt(row['character'], row['player']), add_special_tokens=False).ids
     answer = tok.encode(' ' + row['response'], add_special_tokens=False).ids + [eos]
     ids = prompt + answer
     if len(ids) > max_seq_len + 1:

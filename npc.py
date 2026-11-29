@@ -12,11 +12,11 @@ class NPC:
         self.model.eval()
 
     @torch.inference_mode()
-    def reply(self, character, location, player, max_new_tokens=60, temperature=.7, top_k=40):
+    def reply(self, character, player, max_new_tokens=60, temperature=.7, top_k=40):
         if max_new_tokens<1 or temperature<0 or top_k<0: raise ValueError('Invalid generation settings')
         tok=self.tokenizer
         bos,eos=[tok.token_to_id(t) for t in ('[BOS]','[EOS]')]
-        ids=[bos]+tok.encode(format_prompt(character,location,player),add_special_tokens=False).ids
+        ids=[bos]+tok.encode(format_prompt(character,player),add_special_tokens=False).ids
         if len(ids)>=max_seq_len: raise ValueError('Prompt too long')
         answer=[]
         blocked=[tok.token_to_id(t) for t in ('[PAD]','[UNK]','[BOS]')]
@@ -38,10 +38,10 @@ class NPC:
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--character',default='Гермиона'); p.add_argument('--location',default='Хогвартс')
+    p.add_argument('--character',default='Гермиона')
     p.add_argument('--tokens',type=int,default=60); p.add_argument('--temperature',type=float,default=.7)
     p.add_argument('question',nargs='?'); a=p.parse_args(); npc=NPC()
-    def reply(q): print(npc.reply(a.character,a.location,q,a.tokens,a.temperature))
+    def reply(q): print(npc.reply(a.character,q,a.tokens,a.temperature))
     if a.question: reply(a.question); return
     while True:
         try: q=input('Player: ').strip()

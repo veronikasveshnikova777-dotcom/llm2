@@ -115,20 +115,20 @@ Back up existing files before retraining the tokenizer or changing the architect
 
 ## NPC dialogue fine-tuning (SFT)
 
-MiniLLM can be adapted to generate short, character-specific replies for games using supervised fine-tuning (SFT). One shared model serves multiple NPCs, with character name, location and player input supplied as context. No cloud API is required.
+MiniLLM can be adapted to generate short, character-specific replies for games using supervised fine-tuning (SFT). One shared model serves multiple NPCs, with character name and player input supplied as context. No cloud API is required.
 
 ### 1. Prepare the dialogue dataset
 
 Place `finetune.py`, `npc.py` and `dialogues.jsonl` beside `llm.py`. Keep the original `book-tokenizer.json` and pretrained `model_weights.pt` unchanged.
 
-The dataset is UTF-8 JSON Lines: one JSON object per line, with four required string fields:
+The dataset is UTF-8 JSON Lines: one JSON object per line, with three required string fields:
 
 ```jsonl
-{"character":"Гермиона","location":"Библиотека","player":"Где мне поискать свою тетрадь?","response":"Проверь стол у окна. Ты оставлял там свои записи после уроков."}
-{"character":"Рон","location":"Большой зал","player":"Где мне поискать свою тетрадь?","response":"Глянь под скамьёй. Я видел там тетрадь с синей обложкой."}
+{"character":"Гермиона","player":"Где мне поискать свою тетрадь?","response":"Проверь стол у окна. Ты оставлял там свои записи после уроков."}
+{"character":"Рон","player":"Где мне поискать свою тетрадь?","response":"Глянь под скамьёй. Я видел там тетрадь с синей обложкой."}
 ```
 
-The included Russian dataset contains 1,000 examples for Hermione, Ron and Snape. Harry is the player, and each row contains one NPC reply. The dataset includes multiple phrasings of the same requests. Add varied questions, locations and character-specific responses; start with hundreds or thousands of examples per character. Use the same language as the base training corpus. Keep each complete example within 257 tokens (256 input positions plus the final target).
+The included Russian dataset contains 1,000 examples for Hermione, Ron and Snape. Harry is the player, and each row contains one NPC reply. The dataset includes multiple phrasings of the same requests. Add varied questions and character-specific responses; start with hundreds or thousands of examples per character. Use the same language as the base training corpus. Keep each complete example within 257 tokens (256 input positions plus the final target).
 
 ### 2. Fine-tune the pretrained model
 
@@ -160,7 +160,7 @@ The best validation weights are saved to `npc_weights.pt`; the original `model_w
 Interactive mode:
 
 ```bash
-python npc.py --character "Гермиона" --location "Библиотека"
+python npc.py --character "Гермиона"
 ```
 
 Enter a question at the `Player:` prompt. Type `/exit` or `/quit` to leave.
@@ -168,17 +168,16 @@ Enter a question at the `Player:` prompt. Type `/exit` or `/quit` to leave.
 Single reply:
 
 ```bash
-python npc.py --character "Рон" --location "Большой зал" --tokens 60 --temperature 0.7 "Как дела?"
+python npc.py --character "Рон" --tokens 60 --temperature 0.7 "Как дела?"
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `--character` | `Гермиона` | Character name |
-| `--location` | `Хогвартс` | Current location |
 | `--tokens` | 60 | Maximum reply tokens |
 | `--temperature` | 0.7 | Sampling randomness; 0 for greedy decoding |
 
-The reply stops at EOS or the token/context limit. The CLI does not maintain conversation history.
+If your NPC weights were fine-tuned with the older prompt format, rerun fine-tuning with the current dataset before using them with this CLI. The reply stops at EOS or the token/context limit. The CLI does not maintain conversation history.
 
 ### 4. Integrate with a game
 
@@ -188,7 +187,6 @@ from npc import NPC
 npc = NPC()  # Load the model once
 reply = npc.reply(
     character="Гермиона",
-    location="Библиотека",
     player="Где мне поискать свою тетрадь?",
     max_new_tokens=60,
     temperature=0.7,
