@@ -128,7 +128,7 @@ The dataset is UTF-8 JSON Lines: one JSON object per line, with three required s
 {"character":"Рон","player":"Где мне поискать свою тетрадь?","response":"Глянь под скамьёй. Я видел там тетрадь с синей обложкой."}
 ```
 
-The included Russian dataset contains 1,000 examples for Hermione, Ron and Snape. Harry is the player, and each row contains one NPC reply. The dataset includes multiple phrasings of the same requests. Add varied questions and character-specific responses; start with hundreds or thousands of examples per character. Use the same language as the base training corpus. Keep each complete example within 257 tokens (256 input positions plus the final target).
+The included Russian dataset contains 1,000 examples for Hermione, Ron and Snape. Harry is the player, and each row contains one NPC reply. The dataset pairs each unique short, everyday question with one character-specific reply. Use the same language as the base training corpus. Keep each complete example within 257 tokens (256 input positions plus the final target).
 
 ### 2. Fine-tune the pretrained model
 
@@ -153,7 +153,7 @@ python finetune.py --data dialogues.jsonl --epochs 20 --batch-size 16 --accum 4 
 
 The script loads the base weights, creates a fresh optimizer, and updates all model parameters. It masks prompt and padding targets so that loss is computed only on NPC replies and the EOS token. It uses dynamic padding, a seeded random 90/10 split, CUDA FP16 when available, gradient accumulation and clipping. At least 10 examples are required. If GPU memory runs out, try `--batch-size 4 --accum 16`.
 
-The best validation weights are saved to `npc_weights.pt`; the original `model_weights.pt` is not overwritten. Fine-tuning does not currently support resuming optimizer state: rerunning starts from the original base weights. Since paraphrases of the same request can land in both splits, validation loss can overstate generalization to new situations.
+The best validation weights are saved to `npc_weights.pt`; the original `model_weights.pt` is not overwritten. Fine-tuning does not currently support resuming optimizer state: rerunning starts from the original base weights.
 
 ### 3. Talk to an NPC
 
