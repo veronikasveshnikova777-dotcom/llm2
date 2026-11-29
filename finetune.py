@@ -25,7 +25,7 @@ def encode_example(row, tok):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--data', type=Path, default=BASE/'dialogues.jsonl')
-    p.add_argument('--epochs', type=int, default=10)
+    p.add_argument('--epochs', type=int, default=100)
     p.add_argument('--batch-size', type=int, default=16)
     p.add_argument('--accum', type=int, default=4)
     p.add_argument('--lr', type=float, default=5e-5)
