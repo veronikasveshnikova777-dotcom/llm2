@@ -113,6 +113,92 @@ To resume an interrupted run, rerun the **same command** with the same corpus an
 
 Back up existing files before retraining the tokenizer or changing the architecture. A new vocabulary can invalidate existing weights even when its size is unchanged.
 
+## NPC dialogue fine-tuning (SFT)
+
+MiniLLM can be adapted to generate short, character-specific replies for games using supervised fine-tuning (SFT). One shared model serves multiple NPCs, with character name, location and player input supplied as context. No cloud API is required.
+
+### 1. Prepare the dialogue dataset
+
+Place `finetune.py`, `npc.py` and `dialogues.jsonl` beside `llm.py`. Keep the original `book-tokenizer.json` and pretrained `model_weights.pt` unchanged.
+
+The dataset is UTF-8 JSON Lines: one JSON object per line, with four required string fields:
+
+```jsonl
+{"character":"Гермиона","location":"Библиотека","player":"Ты видела Гарри?","response":"Поищи его в гостиной. Он собирался туда после уроков."}
+{"character":"Рон","location":"Большой зал","player":"Ты видела Гарри?","response":"Нет, но он наверняка скоро придёт на ужин."}
+```
+
+The included Russian dataset contains 30 examples for Hermione, Ron and Snape. It is a smoke-test dataset, not enough for reliable dialogue. Add varied questions, locations and character-specific responses; start with hundreds or thousands of examples per character. Use the same language as the base training corpus. Keep each complete example within 257 tokens (256 input positions plus the final target).
+
+### 2. Fine-tune the pretrained model
+
+```bash
+python finetune.py
+```
+
+For a custom dataset or training configuration:
+
+```bash
+python finetune.py --data dialogues.jsonl --epochs 20 --batch-size 16 --accum 4 --lr 0.00005 --patience 3
+```
+
+| Option | Default | Description |
+| --- | ---: | --- |
+| `--data` | `dialogues.jsonl` | Dataset path |
+| `--epochs` | 10 | Maximum epochs |
+| `--batch-size` | 16 | Physical batch size |
+| `--accum` | 4 | Gradient accumulation steps |
+| `--lr` | 0.00005 | AdamW learning rate |
+| `--patience` | 3 | Early stopping patience |
+
+The script loads the base weights, creates a fresh optimizer, and updates all model parameters. It masks prompt and padding targets so that loss is computed only on NPC replies and the EOS token. It uses dynamic padding, a seeded random 90/10 split, CUDA FP16 when available, gradient accumulation and clipping. At least 10 examples are required. If GPU memory runs out, try `--batch-size 4 --accum 16`.
+
+The best validation weights are saved to `npc_weights.pt`; the original `model_weights.pt` is not overwritten. Fine-tuning does not currently support resuming optimizer state: rerunning starts from the original base weights. The tiny example validation set is not a reliable measure of generalization.
+
+### 3. Talk to an NPC
+
+Interactive mode:
+
+```bash
+python npc.py --character "Гермиона" --location "Библиотека"
+```
+
+Enter a question at the `Player:` prompt. Type `/exit` or `/quit` to leave.
+
+Single reply:
+
+```bash
+python npc.py --character "Рон" --location "Большой зал" --tokens 60 --temperature 0.7 "Как дела?"
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--character` | `Гермиона` | Character name |
+| `--location` | `Хогвартс` | Current location |
+| `--tokens` | 60 | Maximum reply tokens |
+| `--temperature` | 0.7 | Sampling randomness; 0 for greedy decoding |
+
+The reply stops at EOS or the token/context limit. The CLI does not maintain conversation history.
+
+### 4. Integrate with a game
+
+```python
+from npc import NPC
+
+npc = NPC()  # Load the model once
+reply = npc.reply(
+    character="Гермиона",
+    location="Библиотека",
+    player="Ты видела Гарри?",
+    max_new_tokens=60,
+    temperature=0.7,
+    top_k=40,
+)
+print(reply)
+```
+
+Reuse the same instance for different characters. The Python API supports `top_k` (40 by default, 0 disables filtering). The game should retain authority over quests, inventory and other gameplay state. Dialogue is generated locally, but quality, latency and VRAM usage must be measured on the target hardware. This extension does not implement persistent NPC memory, a game-engine plugin or a network server.
+
 ## Project structure
 
 ```text
@@ -122,6 +208,10 @@ mini_llm/
 ├── llm.py                   # Transformer architecture
 ├── train.py                 # Training and validation
 ├── generate.py              # Text generation CLI
+├── finetune.py              # NPC dialogue SFT
+├── dialogues.jsonl          # Example dialogue dataset
+├── npc.py                   # NPC CLI and Python API
+├── npc_weights.pt           # Generated fine-tuned weights
 ├── book.txt                 # User-provided corpus
 ├── book-tokenizer.json      # Generated tokenizer
 ├── model_weights.pt         # Generated best weights
@@ -134,5 +224,5 @@ mini_llm/
 - Epoch duration scales approximately with the number of corpus tokens. At an observed two minutes per 1 MB, 100 MB would take roughly 3 hours 20 minutes per epoch at comparable token density and throughput.
 - Checkpoints are saved at epoch boundaries, not at intermediate steps.
 - The 256-token context limits long-range coherence. Generation uses a sliding context window without KV caching.
-- This is an experimental base language model, not an instruction-tuned chatbot. Output may be inaccurate, repetitive or incoherent, especially with limited training data.
+- The base model is not an instruction-tuned chatbot; the optional NPC fine-tuning stage adapts it to short dialogue replies. Output may be inaccurate, repetitive or incoherent, especially with limited training data.
 
