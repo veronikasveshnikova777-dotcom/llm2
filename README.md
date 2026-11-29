@@ -1,0 +1,138 @@
+# MiniLLM
+
+A lightweight, educational GPT-style language model built from scratch with PyTorch and Hugging Face Tokenizers. Train your own autoregressive text generator on a local UTF-8 corpus, without downloading pretrained model weights.
+
+Designed for experimentation on consumer GPUs, including the NVIDIA GTX 1650 (4 GB VRAM), with CPU fallback.
+
+## Features
+
+- Byte-level BPE tokenizer with a target vocabulary of 15,000 tokens, preserving whitespace and multilingual text.
+- Causal Transformer with learned positional embeddings, GELU, pre-layer normalization, dropout and tied input/output embeddings.
+- AdamW, CUDA FP16 mixed precision, gradient accumulation, gradient clipping and warmup/cosine learning-rate decay.
+- Contiguous 90/10 training/validation split, padding-aware loss and early stopping.
+- Best-model weights and resumable training checkpoints saved after each epoch.
+- Streaming generation, temperature, top-k, top-p, repetition penalty and EOS stopping.
+
+## Architecture
+
+| Setting | Value |
+| --- | ---: |
+| Target vocabulary | 15,000 |
+| Context length | 256 tokens |
+| Embedding dimension | 512 |
+| Attention heads | 8 |
+| Transformer layers | 8 |
+| Feed-forward dimension | 2,048 |
+| Dropout | 0.1 |
+| Parameters | ~33 million at full vocabulary size |
+
+## Requirements
+
+- Python 3.10+
+- PyTorch 2.4+ (CUDA-enabled build recommended for NVIDIA GPUs)
+- A recent version of `tokenizers` supporting `DecodeStream` for streaming
+
+Install PyTorch using the instructions at https://pytorch.org/get-started/locally/ for your platform and CUDA environment, then install the tokenizer library:
+
+```bash
+pip install -U tokenizers
+```
+
+Check GPU availability:
+
+```bash
+python -c "import torch; print(torch.cuda.is_available())"
+```
+
+## Quick start
+
+### 1. Prepare the corpus
+
+Place a UTF-8 plain-text file named `book.txt` beside the Python scripts. Use text you have permission to use. Larger, diverse corpora generally improve generalization; a single book is useful for experiments but can lead to memorization.
+
+### 2. Train the tokenizer
+
+```bash
+python train_tokenizer.py
+```
+
+This creates `book-tokenizer.json` and checks that sample text survives an encode/decode round trip. Byte-level vocabulary entries may look unusual, particularly for Cyrillic characters. This is expected: the decoder reconstructs UTF-8 text from byte representations.
+
+### 3. Train the model
+
+```bash
+python train.py
+```
+
+The default settings are conservative for low-memory GPUs. To try a larger physical batch on a GTX 1650, start a new training run with:
+
+```bash
+python train.py --batch-size 16 --accum 4
+```
+
+If CUDA runs out of memory, try `--batch-size 8 --accum 8` or the defaults. All three configurations have a nominal effective batch of 64 sequences per optimizer update. Actual memory and throughput depend on the environment.
+
+| Training option | Default | Description |
+| --- | ---: | --- |
+| `--epochs` | 130 | Maximum epochs |
+| `--batch-size` | 4 | Physical batch size |
+| `--accum` | 16 | Gradient accumulation steps |
+| `--lr` | 0.0003 | Peak learning rate |
+| `--patience` | 10 | Epochs without validation improvement before stopping |
+
+Training reports mean token-level training and validation loss. The tokenizer is fitted on the entire corpus in this implementation, so validation is not completely independent of tokenizer training.
+
+### 4. Generate text
+
+```bash
+python generate.py "Once upon a time" --tokens 200
+python generate.py "Однажды в тихом лесу" --tokens 200 --temperature 0.7
+```
+
+Use a prompt in a language represented in your training corpus. The model continues text rather than answering instructions like a chat assistant.
+
+```bash
+python generate.py "Однажды" --tokens 200 --top-k 40 --top-p 0.95 --repetition-penalty 1.0 --no-stream
+```
+
+| Generation option | Default | Description |
+| --- | ---: | --- |
+| `--tokens` | 100 | Maximum new tokens; EOS can stop generation earlier |
+| `--temperature` | 0.8 | Sampling randomness; 0 selects greedily |
+| `--top-k` | 40 | Candidate limit; 0 disables filtering |
+| `--top-p` | 0.95 | Nucleus sampling threshold; 1 disables filtering |
+| `--repetition-penalty` | 1.1 | Penalty for recent tokens; 1 disables it |
+| `--no-stream` | off | Print the complete decoded text at the end |
+
+## Checkpoints and resuming
+
+- `model_weights.pt`: best model according to validation loss; used for inference.
+- `training_checkpoint.pt`: latest epoch, model, optimizer, scheduler, scaler and random-number generator states.
+
+To resume an interrupted run, rerun the **same command** with the same corpus and tokenizer. The current implementation checks all training arguments for equality, including batch size and accumulation. Changing those settings is architecturally safe but requires modifying the resume logic. Changing the corpus also requires an explicit new-stage training workflow, which is not currently implemented.
+
+Back up existing files before retraining the tokenizer or changing the architecture. A new vocabulary can invalidate existing weights even when its size is unchanged.
+
+## Project structure
+
+```text
+mini_llm/
+├── README.md
+├── train_tokenizer.py       # Train and save ByteLevel BPE
+├── llm.py                   # Transformer architecture
+├── train.py                 # Training and validation
+├── generate.py              # Text generation CLI
+├── book.txt                 # User-provided corpus
+├── book-tokenizer.json      # Generated tokenizer
+├── model_weights.pt         # Generated best weights
+└── training_checkpoint.pt   # Generated resume checkpoint
+```
+
+## Performance and limitations
+
+- GPU memory depends mainly on model size, sequence length, batch size and optimizer state, rather than corpus size.
+- Epoch duration scales approximately with the number of corpus tokens. At an observed two minutes per 1 MB, 100 MB would take roughly 3 hours 20 minutes per epoch at comparable token density and throughput.
+- Checkpoints are saved at epoch boundaries, not at intermediate steps.
+- The 256-token context limits long-range coherence. Generation uses a sliding context window without KV caching.
+- This is an experimental base language model, not an instruction-tuned chatbot. Output may be inaccurate, repetitive or incoherent, especially with limited training data.
+
